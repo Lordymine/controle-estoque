@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { api, ApiRequestError } from "@/lib/api";
-import { ToastContextValue } from "./useToast";
+import { type ToastContextValue } from "./useToast";
 
 /**
  * API mutation result type.

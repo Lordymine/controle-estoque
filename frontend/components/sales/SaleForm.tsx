@@ -3,12 +3,11 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { Product, User, Sale, CreateSaleInput } from "@/lib/types";
+import type { Product, User, CreateSaleInput } from "@/lib/types";
 import {
   ArrowLeft,
   Save,
   Loader2,
-  ShoppingCart,
   Plus,
   Trash2,
   Package,
@@ -191,7 +190,9 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
    */
   function handleItemChange(index: number, field: keyof SaleItemInput, value: string) {
     const newItems = [...items];
-    newItems[index][field] = value;
+    if (newItems[index]) {
+      newItems[index][field] = value;
+    }
     setItems(newItems);
 
     // Clear error for this field
@@ -257,14 +258,6 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
         });
       }
     }
-  }
-
-  /**
-   * Gets available stock for a product.
-   */
-  function getProductStock(productId: string): number {
-    const product = products.find((p) => p.id === productId);
-    return product?.stockQuantity ?? 0;
   }
 
   /**

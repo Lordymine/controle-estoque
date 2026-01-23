@@ -58,11 +58,14 @@ export function cva<Base extends string, Variants extends Record<string, Record<
   return (variantConfig: {
     [K in keyof Variants]?: keyof Variants[K]
   }) => {
-    let classes = base
+    let classes: string = base
     for (const [key, value] of Object.entries(variantConfig)) {
-      const variantMap = variants[key]
-      if (variantMap && variantMap[value as string]) {
-        classes += ` ${variantMap[value as string]}`
+      const variantMap = variants[key as keyof Variants]
+      if (variantMap && value) {
+        const variantValue = variantMap[value as string]
+        if (variantValue) {
+          classes += ` ${variantValue}`
+        }
       }
     }
     return classes

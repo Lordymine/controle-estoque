@@ -1,7 +1,5 @@
-# Auto Claude data directory
+# Auto Claude
 .auto-claude/
-
-# Auto Claude generated files
 .auto-claude-security.json
 .auto-claude-status
 .claude_settings.json
@@ -9,10 +7,46 @@
 .security-key
 logs/security/
 
+# Env
 .env
-.env.local
-backend/node_modules/
+.env.*
+*.local
+
+# Node / builds (global)
+node_modules/
+dist/
+build/
+out/
+
+# Next.js
+.next/
+
+# Frontend specific
 frontend/node_modules/
+frontend/.next/
 frontend/dist/
 frontend/build/
-.next/
+frontend/out/
+
+# Backend specific
+backend/node_modules/
+backend/dist/
+backend/build/
+
+# Prisma / SQLite
+*.db
+*.db-journal
+backend/prisma/dev.db
+
+# Tests / coverage
+coverage/
+playwright-report/
+.test-results/
+
+# Logs
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

@@ -38,9 +38,9 @@ export function ProductForm({ product, categories: initialCategories }: ProductF
   const [formData, setFormData] = useState({
     name: product?.name || "",
     description: product?.description || "",
-    purchasePrice: product?.purchasePrice || "",
-    salePrice: product?.salePrice || "",
-    stockQuantity: product?.stockQuantity || "",
+    purchasePrice: product?.purchasePrice?.toString() || "",
+    salePrice: product?.salePrice?.toString() || "",
+    stockQuantity: product?.stockQuantity?.toString() || "",
     categoryId: product?.categoryId || "",
   });
 
@@ -181,8 +181,17 @@ export function ProductForm({ product, categories: initialCategories }: ProductF
       setSubmitting(true);
       setSubmitError(null);
 
-      // Prepare form data
-      const submitData: CreateProductInput | UpdateProductInput = {
+      // Prepare form data based on mode
+      // Note: categoryId is immutable and cannot be changed after creation
+      const submitData: CreateProductInput | UpdateProductInput = isEditMode ? {
+        // Update mode - exclude categoryId (immutable)
+        name: formData.name.trim(),
+        description: formData.description.trim() || null,
+        purchasePrice: Number.parseFloat(formData.purchasePrice),
+        salePrice: Number.parseFloat(formData.salePrice),
+        stockQuantity: Number.parseInt(formData.stockQuantity, 10),
+      } : {
+        // Create mode - include all fields including categoryId
         name: formData.name.trim(),
         description: formData.description.trim() || null,
         purchasePrice: Number.parseFloat(formData.purchasePrice),

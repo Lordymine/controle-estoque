@@ -44,6 +44,24 @@ export default function UsersPage() {
     loadUsers();
   }, []);
 
+  /**
+   * Handles user deletion with confirmation.
+   */
+  async function handleDelete(user: User) {
+    if (!confirm(`Tem certeza que deseja excluir o usuário "${user.name}"?`)) {
+      return;
+    }
+
+    try {
+      await api.users.delete(user.id);
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Erro ao excluir usuário";
+      alert(`Erro ao excluir usuário: ${errorMessage}`);
+    }
+  }
+
   return (
     <div className="container py-8">
       {/* Page header */}
@@ -193,11 +211,9 @@ export default function UsersPage() {
                           </Link>
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-error-700 transition-colors hover:bg-error-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-error-300 px-3 py-1.5 text-sm font-medium text-error-700 transition-colors hover:bg-error-50 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
                             title="Excluir usuário"
-                            onClick={() => {
-                              // TODO: Implement delete functionality
-                            }}
+                            onClick={() => handleDelete(user)}
                           >
                             <Trash2 className="h-4 w-4" />
                             <span className="hidden sm:inline">Excluir</span>

@@ -32,7 +32,7 @@ const config: Config = {
   },
 
   // Plugins - official v4 animate plugin
-  plugins: [require('@tailwindcss/animate')],
+  plugins: [require('tailwindcss-animate')],
 
   // Important: Don't use darkMode: 'class' for v4
   // Dark mode is handled via CSS media queries in v4

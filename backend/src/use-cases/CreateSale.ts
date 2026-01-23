@@ -167,31 +167,34 @@ export class CreateSaleUseCase {
       await this.productRepository.update(product);
     }
 
-    // Step 5: Create sale items with prices from products
+    // Step 5: Generate sale ID
+    const saleId = randomCuid();
+
+    // Step 6: Create sale items with prices from products and sale ID
     const saleItems = input.items.map((item, index) => ({
       id: randomCuid(),
       quantity: item.quantity,
       price: products[index].salePrice, // Use sale price, not purchase price
-      saleId: '', // Will be set by Sale constructor
+      saleId: saleId,
       productId: item.productId,
     }));
 
-    // Step 6: Calculate total
+    // Step 7: Calculate total
     const total = saleItems.reduce(
       (sum, item) => sum + (item.quantity * item.price),
       0
     );
 
-    // Step 7: Create Sale entity with generated ID and current timestamp
+    // Step 8: Create Sale entity with generated ID and current timestamp
     const sale = Sale.fromObject({
-      id: randomCuid(),
+      id: saleId,
       userId: input.userId,
       total,
       createdAt: new Date(),
       items: saleItems,
     });
 
-    // Step 8: Persist sale via repository
+    // Step 9: Persist sale via repository
     await this.saleRepository.create(sale);
 
     // Return the created sale entity

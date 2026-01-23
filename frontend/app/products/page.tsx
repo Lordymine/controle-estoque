@@ -51,6 +51,24 @@ export default function ProductsPage() {
     loadProducts();
   }, []);
 
+  /**
+   * Handles product deletion with confirmation.
+   */
+  async function handleDelete(product: Product) {
+    if (!confirm(`Tem certeza que deseja excluir o produto "${product.name}"?`)) {
+      return;
+    }
+
+    try {
+      await api.products.delete(product.id);
+      setProducts((prev) => prev.filter((p) => p.id !== product.id));
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Erro ao excluir produto";
+      alert(`Erro ao excluir produto: ${errorMessage}`);
+    }
+  }
+
   return (
     <div className="container py-8">
       {/* Page header */}
@@ -258,12 +276,9 @@ export default function ProductsPage() {
                             </Link>
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-error-700 transition-colors hover:bg-error-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-error-300 px-3 py-1.5 text-sm font-medium text-error-700 transition-colors hover:bg-error-50 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
                               title="Excluir produto"
-                              onClick={() => {
-                                // TODO: Implement delete functionality
-                                console.log("Delete product:", product.id);
-                              }}
+                              onClick={() => handleDelete(product)}
                             >
                               <Trash2 className="h-4 w-4" />
                               <span className="hidden sm:inline">Excluir</span>

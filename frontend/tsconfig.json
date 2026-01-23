@@ -2,28 +2,28 @@
   "compilerOptions": {
     /* Language and Environment */
     "target": "ES2017",
-    "lib": ["ES2017", "DOM", "DOM.Iterable"],
-    "jsx": "preserve",
-
+    "lib": [
+      "ES2017",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "jsx": "react-jsx",
     /* Module Resolution */
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
-
     /* Emit */
     "declaration": false,
     "declarationMap": false,
     "sourceMap": true,
     "removeComments": true,
     "importHelpers": true,
-
     /* Interop Constraints */
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-
     /* Type Checking */
     "strict": true,
     "noUnusedLocals": true,
@@ -32,10 +32,8 @@
     "noImplicitReturns": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
-
     /* Completeness */
     "skipDefaultLibCheck": true,
-
     /* Next.js Specific */
     "incremental": true,
     "noEmit": true,
@@ -44,22 +42,33 @@
         "name": "next"
       }
     ],
-
     /* Paths */
     "baseUrl": "./",
     "paths": {
-      "@/*": ["./*"],
-      "@/components/*": ["./components/*"],
-      "@/lib/*": ["./lib/*"],
-      "@/app/*": ["./app/*"],
-      "@/styles/*": ["./styles/*"]
-    }
+      "@/*": [
+        "./*"
+      ],
+      "@/components/*": [
+        "./components/*"
+      ],
+      "@/lib/*": [
+        "./lib/*"
+      ],
+      "@/app/*": [
+        "./app/*"
+      ],
+      "@/styles/*": [
+        "./styles/*"
+      ]
+    },
+    "allowJs": true
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

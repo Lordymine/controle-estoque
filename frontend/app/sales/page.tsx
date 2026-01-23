@@ -10,7 +10,6 @@ import {
   Calendar,
   User,
   Package,
-  AlertCircle,
 } from "lucide-react";
 
 /**

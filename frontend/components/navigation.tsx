@@ -2,78 +2,58 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Package, Tags, Users, ShoppingCart, Home } from "lucide-react";
+import { Package, Tags, Users, ShoppingCart, Home, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-/**
- * Navigation component for the inventory control system.
- * Provides a responsive header with navigation links to all main sections.
- *
- * This is a client component because it uses usePathname() for active link highlighting.
- *
- * Features:
- * - Active link highlighting
- * - Responsive design (mobile-friendly)
- * - Accessible navigation with proper ARIA labels
- * - Clean, modern design using Tailwind v4 and OKLCH colors
- */
+import { useState, useEffect } from "react";
 
 const navigationLinks = [
-  {
-    href: "/",
-    label: "Dashboard",
-    icon: Home,
-    ariaLabel: "Ir para o dashboard",
-  },
-  {
-    href: "/products",
-    label: "Produtos",
-    icon: Package,
-    ariaLabel: "Gerenciar produtos",
-  },
-  {
-    href: "/categories",
-    label: "Categorias",
-    icon: Tags,
-    ariaLabel: "Gerenciar categorias",
-  },
-  {
-    href: "/users",
-    label: "Usuários",
-    icon: Users,
-    ariaLabel: "Gerenciar usuários",
-  },
-  {
-    href: "/sales",
-    label: "Vendas",
-    icon: ShoppingCart,
-    ariaLabel: "Gerenciar vendas",
-  },
+  { href: "/", label: "Dashboard", icon: Home },
+  { href: "/products", label: "Produtos", icon: Package },
+  { href: "/categories", label: "Categorias", icon: Tags },
+  { href: "/users", label: "Usuários", icon: Users },
+  { href: "/sales", label: "Vendas", icon: ShoppingCart },
 ];
 
 export default function Navigation() {
   const pathname = usePathname();
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   return (
-    <header className="sticky top-0 z-sticky border-b border-neutral-200 bg-white shadow-sm">
-      <nav className="container" aria-label="Navegação principal">
-        <div className="flex h-16 items-center justify-between">
-          {/* Logo/Brand */}
-          <Link
-            href="/"
-            className="flex items-center gap-2 transition-colors hover:text-primary-700"
-            aria-label="Página inicial do Controle de Estoque"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600">
-              <Package className="h-5 w-5 text-white" />
+    <header
+      className={cn(
+        "sticky top-0 z-50 transition-all duration-300",
+        isScrolled ? "py-2" : "py-4"
+      )}
+    >
+      <div className="container">
+        <nav
+          className={cn(
+            "relative flex items-center justify-between gap-4 rounded-2xl px-6 py-3 transition-all duration-300",
+            isScrolled
+              ? "glass shadow-premium border-white/40"
+              : "bg-white/80 border-transparent shadow-sm"
+          )}
+        >
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-accent-600 shadow-lg transition-transform duration-300 group-hover:scale-110">
+              <Package className="h-6 w-6 text-white" />
+              <div className="absolute inset-0 rounded-xl bg-white/20 opacity-0 transition-opacity group-hover:opacity-100" />
             </div>
-            <span className="text-xl font-bold text-neutral-900">
-              Controle de Estoque
+            <span className="hidden text-xl font-bold tracking-tight text-neutral-900 sm:block">
+              Stock<span className="text-primary-600">Flow</span>
             </span>
           </Link>
 
           {/* Desktop Navigation */}
-          <ul className="hidden items-center gap-1 md:flex" role="list">
+          <ul className="hidden items-center gap-1 md:flex">
             {navigationLinks.map((link) => {
               const Icon = link.icon;
               const isActive = pathname === link.href;
@@ -82,78 +62,69 @@ export default function Navigation() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    aria-label={link.ariaLabel}
-                    aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+                      "group relative flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-200",
                       isActive
-                        ? "bg-primary-50 text-primary-700"
-                        : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900"
+                        ? "text-primary-600"
+                        : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100/50"
                     )}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className={cn("h-4 w-4", isActive ? "stroke-[2.5]" : "stroke-2")} />
                     <span>{link.label}</span>
+                    {isActive && (
+                      <div className="absolute -bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-primary-500" />
+                    )}
                   </Link>
                 </li>
               );
             })}
           </ul>
 
-          {/* Mobile menu button */}
-          {/* TODO: Implement mobile menu with dropdown/sheet */}
-          <button
-            type="button"
-            className="rounded-lg p-2 text-neutral-700 hover:bg-neutral-100 md:hidden"
-            aria-label="Abrir menu de navegação"
-            aria-expanded="false"
-          >
-            <svg
-              className="h-6 w-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
+          {/* Right Actions (Placeholder) */}
+          <div className="flex items-center gap-3">
+            <button className="hidden rounded-xl bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-neutral-800 hover:shadow-md md:block">
+              Perfil
+            </button>
+
+            {/* Mobile Toggle */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 bg-white transition-colors hover:bg-neutral-50 md:hidden"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          </button>
-        </div>
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </nav>
 
-        {/* Mobile Navigation */}
-        {/* TODO: Implement collapsible mobile navigation menu */}
-        <div className="border-t border-neutral-200 py-4 md:hidden">
-          <ul className="flex flex-col gap-1" role="list">
-            {navigationLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = pathname === link.href;
-
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-label={link.ariaLabel}
-                    aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "inline-flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors",
-                      isActive
-                        ? "bg-primary-50 text-primary-700"
-                        : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900"
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span>{link.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </nav>
+        {/* Mobile Menu */}
+        {mobileMenuOpen && (
+          <div className="mt-2 animate-slide-in-top rounded-2xl glass p-4 shadow-xl md:hidden">
+            <ul className="flex flex-col gap-1">
+              {navigationLinks.map((link) => {
+                const Icon = link.icon;
+                const isActive = pathname === link.href;
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary-50 text-primary-600"
+                          : "text-neutral-600 hover:bg-neutral-50"
+                      )}
+                    >
+                      <Icon className="h-5 w-5" />
+                      <span>{link.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
     </header>
   );
 }

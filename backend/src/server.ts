@@ -1,7 +1,7 @@
 import fastify from 'fastify';
 import cors from '@fastify/cors';
-import { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { prisma, checkDatabaseHealth, disconnectDatabase } from './infrastructure/database.js';
+import { ZodTypeProvider, serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { checkDatabaseHealth, disconnectDatabase } from './infrastructure/database.js';
 import { productRoutes } from './presentation/routes/products.js';
 import { categoryRoutes } from './presentation/routes/categories.js';
 import { userRoutes } from './presentation/routes/users.js';
@@ -35,6 +35,10 @@ export async function createServer() {
     },
   }).withTypeProvider<ZodTypeProvider>();
 
+  // Set Zod compilers
+  server.setValidatorCompiler(validatorCompiler);
+  server.setSerializerCompiler(serializerCompiler);
+
   // Register CORS plugin
   await server.register(cors, {
     origin: true, // Allow all origins in development
@@ -48,7 +52,7 @@ export async function createServer() {
   await server.register(saleRoutes, { prefix: '/api' });
 
   // Health check endpoint
-  server.get('/health', async (request, reply) => {
+  server.get('/health', async (_, reply) => {
     try {
       // Check database connection
       const dbHealthy = await checkDatabaseHealth();
@@ -70,7 +74,7 @@ export async function createServer() {
   });
 
   // Root endpoint
-  server.get('/', async (request, reply) => {
+  server.get('/', async (_, reply) => {
     return reply.send({
       name: 'Controle de Estoque API',
       version: '1.0.0',
@@ -102,7 +106,7 @@ export async function createServer() {
 
       process.exit(0);
     } catch (error) {
-      server.log.error('Error during shutdown:', error);
+      server.log.error(error, 'Error during shutdown:');
       process.exit(1);
     }
   };
@@ -132,7 +136,7 @@ export async function startServer(port: number = 3001, host: string = '0.0.0.0')
     server.log.info(`📚 Health check: http://localhost:${port}/health`);
     server.log.info(`🏠 API root: http://localhost:${port}/`);
   } catch (error) {
-    server.log.error('Error starting server:', error);
+    server.log.error(error, 'Error starting server:');
     process.exit(1);
   }
 
@@ -140,9 +144,7 @@ export async function startServer(port: number = 3001, host: string = '0.0.0.0')
 }
 
 // Start server if this file is run directly
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = parseInt(process.env.PORT || '3001', 10);
-  const host = process.env.HOST || '0.0.0.0';
+const port = parseInt(process.env.PORT || '3001', 10);
+const host = process.env.HOST || '0.0.0.0';
 
-  startServer(port, host);
-}
+startServer(port, host);

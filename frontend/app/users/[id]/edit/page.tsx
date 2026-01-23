@@ -20,20 +20,28 @@ import { User as UserIcon, AlertCircle } from "lucide-react";
  */
 
 interface EditUserPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export default function EditUserPage({ params }: EditUserPageProps) {
   const router = useRouter();
-  const userId = params.id;
-
+  const [userId, setUserId] = useState<string>("");
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Resolve params promise
   useEffect(() => {
+    params.then((resolvedParams) => {
+      setUserId(resolvedParams.id);
+    });
+  }, [params]);
+
+  useEffect(() => {
+    if (!userId) return;
+
     async function loadData() {
       try {
         setLoading(true);

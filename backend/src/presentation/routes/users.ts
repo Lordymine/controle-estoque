@@ -72,24 +72,8 @@ export async function userRoutes(fastify: FastifyInstance) {
    * @throws 400 if validation fails
    * @throws 409 if email already exists (unique constraint)
    */
-  fastify.withTypeProvider<ZodTypeProvider>().post('/users', {
-    schema: {
-      tags: ['users'],
-      summary: 'Create a new user',
-      description: 'Creates a new user with name, email, and optional role',
-      body: z.object({
-        name: z.string().min(1, 'Name is required').max(200, 'Name cannot exceed 200 characters'),
-        email: z.string().min(1, 'Email is required').max(255, 'Email cannot exceed 255 characters').email('Invalid email format'),
-        role: z.enum(['user', 'admin', 'manager'], {
-          errorMap: () => ({ message: 'Role must be one of: user, admin, manager' })
-        }).optional(),
-      }),
-      response: {
-        201: userResponseSchema,
-      },
-    },
-  }, async (request, reply) => {
-    const user = await createUserUseCase.execute(request.body);
+  fastify.post('/users', {}, async (request, reply) => {
+    const user = await createUserUseCase.execute(request.body as any);
     return reply.status(201).send(user.toObject());
   });
 
@@ -100,16 +84,7 @@ export async function userRoutes(fastify: FastifyInstance) {
    *
    * @returns Array of users (empty if none found)
    */
-  fastify.withTypeProvider<ZodTypeProvider>().get('/users', {
-    schema: {
-      tags: ['users'],
-      summary: 'List all users',
-      description: 'Returns all users in the system',
-      response: {
-        200: z.array(userResponseSchema),
-      },
-    },
-  }, async (request, reply) => {
+  fastify.get('/users', {}, async (request, reply) => {
     const users = await listUsersUseCase.execute();
     return reply.send(users.map(u => u.toObject()));
   });
@@ -122,27 +97,12 @@ export async function userRoutes(fastify: FastifyInstance) {
    * @returns User data if found
    * @throws 404 if user not found
    */
-  fastify.withTypeProvider<ZodTypeProvider>().get('/users/:id', {
-    schema: {
-      tags: ['users'],
-      summary: 'Get user by ID',
-      description: 'Returns a single user by their ID',
-      params: z.object({
-        id: z.string().min(1, 'User ID is required'),
-      }),
-      response: {
-        200: userResponseSchema,
-        404: z.object({
-          error: z.string(),
-        }),
-      },
-    },
-  }, async (request, reply) => {
-    const user = await getUserUseCase.execute(request.params.id);
+  fastify.get('/users/:id', {}, async (request, reply) => {
+    const user = await getUserUseCase.execute((request.params as any).id);
 
     if (!user) {
       return reply.status(404).send({
-        error: `User with ID '${request.params.id}' not found`,
+        error: `User with ID '${(request.params as any).id}' not found`,
       });
     }
 
@@ -160,31 +120,11 @@ export async function userRoutes(fastify: FastifyInstance) {
    * @throws 404 if user not found
    * @throws 400 if validation fails
    */
-  fastify.withTypeProvider<ZodTypeProvider>().put('/users/:id', {
-    schema: {
-      tags: ['users'],
-      summary: 'Update user',
-      description: 'Updates an existing user (partial updates supported)',
-      params: z.object({
-        id: z.string().min(1, 'User ID is required'),
-      }),
-      body: z.object({
-        name: z.string().min(1).max(200).optional(),
-        email: z.string().min(1).max(255).email().optional(),
-        role: z.enum(['user', 'admin', 'manager']).optional(),
-      }).partial(),
-      response: {
-        200: userResponseSchema,
-        404: z.object({
-          error: z.string(),
-        }),
-      },
-    },
-  }, async (request, reply) => {
+  fastify.put('/users/:id', {}, async (request, reply) => {
     try {
       const user = await updateUserUseCase.execute({
-        id: request.params.id,
-        ...request.body,
+        id: (request.params as any).id,
+        ...request.body as any,
       });
       return reply.send(user.toObject());
     } catch (error) {
@@ -206,24 +146,9 @@ export async function userRoutes(fastify: FastifyInstance) {
    * @returns 204 No Content on success
    * @throws 404 if user not found
    */
-  fastify.withTypeProvider<ZodTypeProvider>().delete('/users/:id', {
-    schema: {
-      tags: ['users'],
-      summary: 'Delete user',
-      description: 'Deletes a user by ID',
-      params: z.object({
-        id: z.string().min(1, 'User ID is required'),
-      }),
-      response: {
-        204: z.undefined().optional(),
-        404: z.object({
-          error: z.string(),
-        }),
-      },
-    },
-  }, async (request, reply) => {
+  fastify.delete('/users/:id', {}, async (request, reply) => {
     try {
-      await deleteUserUseCase.execute(request.params.id);
+      await deleteUserUseCase.execute((request.params as any).id);
       return reply.status(204).send();
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {

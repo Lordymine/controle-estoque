@@ -20,21 +20,29 @@ import { Package, AlertCircle } from "lucide-react";
  */
 
 interface EditProductPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export default function EditProductPage({ params }: EditProductPageProps) {
   const router = useRouter();
-  const productId = params.id;
-
+  const [productId, setProductId] = useState<string>("");
   const [product, setProduct] = useState<Product | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Resolve params promise
   useEffect(() => {
+    params.then((resolvedParams) => {
+      setProductId(resolvedParams.id);
+    });
+  }, [params]);
+
+  useEffect(() => {
+    if (!productId) return;
+
     async function loadData() {
       try {
         setLoading(true);
