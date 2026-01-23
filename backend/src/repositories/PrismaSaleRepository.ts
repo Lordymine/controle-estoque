@@ -53,13 +53,12 @@ export class PrismaSaleRepository implements ISaleRepository {
             // Convert number to Prisma Decimal for total
             total: this.toPrismaDecimal(sale.total),
             createdAt: sale.createdAt,
-            // Create nested items
+            // Create nested items (Prisma automatically sets saleId)
             items: {
               create: sale.items.map((item) => ({
                 id: item.id,
                 quantity: item.quantity,
                 price: this.toPrismaDecimal(item.price),
-                saleId: sale.id,
                 productId: item.productId,
               })),
             },

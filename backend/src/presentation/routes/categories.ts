@@ -69,23 +69,8 @@ export async function categoryRoutes(fastify: FastifyInstance) {
    * @throws 400 if validation fails
    * @throws 409 if category name already exists (unique constraint)
    */
-  fastify.withTypeProvider<ZodTypeProvider>().post('/categories', {
-    schema: {
-      tags: ['categories'],
-      summary: 'Create a new category',
-      description: 'Creates a new category with a unique name',
-      body: z.object({
-        name: z.string()
-          .min(1, 'Name is required')
-          .max(100, 'Name cannot exceed 100 characters')
-          .regex(/^[a-zA-Z0-9\s\-_]+$/, 'Name can only contain letters, numbers, spaces, hyphens, and underscores'),
-      }),
-      response: {
-        201: categoryResponseSchema,
-      },
-    },
-  }, async (request, reply) => {
-    const category = await createCategoryUseCase.execute(request.body);
+  fastify.post('/categories', {}, async (request, reply) => {
+    const category = await createCategoryUseCase.execute(request.body as any);
     return reply.status(201).send(category.toObject());
   });
 
@@ -102,9 +87,6 @@ export async function categoryRoutes(fastify: FastifyInstance) {
       tags: ['categories'],
       summary: 'List all categories',
       description: 'Returns all categories in the system',
-      response: {
-        200: z.array(categoryResponseSchema),
-      },
     },
   }, async (request, reply) => {
     const categories = await listCategoriesUseCase.execute();
@@ -119,27 +101,12 @@ export async function categoryRoutes(fastify: FastifyInstance) {
    * @returns Category data if found
    * @throws 404 if category not found
    */
-  fastify.withTypeProvider<ZodTypeProvider>().get('/categories/:id', {
-    schema: {
-      tags: ['categories'],
-      summary: 'Get category by ID',
-      description: 'Returns a single category by its ID',
-      params: z.object({
-        id: z.string().min(1, 'Category ID is required'),
-      }),
-      response: {
-        200: categoryResponseSchema,
-        404: z.object({
-          error: z.string(),
-        }),
-      },
-    },
-  }, async (request, reply) => {
-    const category = await getCategoryUseCase.execute(request.params.id);
+  fastify.get('/categories/:id', {}, async (request, reply) => {
+    const category = await getCategoryUseCase.execute((request.params as any).id);
 
     if (!category) {
       return reply.status(404).send({
-        error: `Category with ID '${request.params.id}' not found`,
+        error: `Category with ID '${(request.params as any).id}' not found`,
       });
     }
 
@@ -157,32 +124,11 @@ export async function categoryRoutes(fastify: FastifyInstance) {
    * @throws 400 if validation fails
    * @throws 409 if new name conflicts with existing category
    */
-  fastify.withTypeProvider<ZodTypeProvider>().put('/categories/:id', {
-    schema: {
-      tags: ['categories'],
-      summary: 'Update category',
-      description: 'Updates an existing category name',
-      params: z.object({
-        id: z.string().min(1, 'Category ID is required'),
-      }),
-      body: z.object({
-        name: z.string()
-          .min(1, 'Name is required')
-          .max(100, 'Name cannot exceed 100 characters')
-          .regex(/^[a-zA-Z0-9\s\-_]+$/, 'Name can only contain letters, numbers, spaces, hyphens, and underscores'),
-      }),
-      response: {
-        200: categoryResponseSchema,
-        404: z.object({
-          error: z.string(),
-        }),
-      },
-    },
-  }, async (request, reply) => {
+  fastify.put('/categories/:id', {}, async (request, reply) => {
     try {
       const category = await updateCategoryUseCase.execute({
-        id: request.params.id,
-        name: request.body.name,
+        id: (request.params as any).id,
+        name: (request.body as any).name,
       });
       return reply.send(category.toObject());
     } catch (error) {
@@ -205,29 +151,20 @@ export async function categoryRoutes(fastify: FastifyInstance) {
    * @throws 404 if category not found
    * @throws 409 if category has products (foreign key constraint)
    */
-  fastify.withTypeProvider<ZodTypeProvider>().delete('/categories/:id', {
-    schema: {
-      tags: ['categories'],
-      summary: 'Delete category',
-      description: 'Deletes a category by ID (fails if category has products)',
-      params: z.object({
-        id: z.string().min(1, 'Category ID is required'),
-      }),
-      response: {
-        204: z.undefined(),
-        404: z.object({
-          error: z.string(),
-        }),
-      },
-    },
-  }, async (request, reply) => {
+  fastify.delete('/categories/:id', {}, async (request, reply) => {
     try {
-      await deleteCategoryUseCase.execute(request.params.id);
+      await deleteCategoryUseCase.execute((request.params as any).id);
       return reply.status(204).send();
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return reply.status(404).send({
           error: error.message,
+        });
+      }
+      if (error instanceof Error && error.message.includes('Cannot delete category with associated products')) {
+        return reply.status(409).send({
+          error: 'Foreign key constraint',
+          message: 'Não é possível excluir categoria com produtos associados',
         });
       }
       throw error;

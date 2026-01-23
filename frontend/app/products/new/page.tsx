@@ -1,22 +1,14 @@
-"use client";
-
 import { Suspense } from "react";
 import { ProductForm } from "@/components/products/ProductForm";
 import { api } from "@/lib/api";
 import type { Category } from "@/lib/types";
 
 /**
- * New Product page component.
- *
- * This page allows users to create new products.
- * It fetches categories and passes them to the ProductForm component.
- *
- * Features:
- * - Server-side data fetching for categories
- * - Loading states with Suspense
- * - Client-side form handling with validation
+ * New Product form wrapper.
+ * 
+ * This is a Server Component (async) that fetches categories
+ * and passes them to the Client Component ProductForm.
  */
-
 async function NewProductForm() {
   // Fetch categories on the server
   let categories: Category[] = [];

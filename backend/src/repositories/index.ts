@@ -6,17 +6,17 @@
  */
 
 // Product
-export { IProductRepository } from './IProductRepository';
+export type { IProductRepository } from './IProductRepository';
 export { PrismaProductRepository } from './PrismaProductRepository';
 
 // Category
-export { ICategoryRepository } from './ICategoryRepository';
+export type { ICategoryRepository } from './ICategoryRepository';
 export { PrismaCategoryRepository } from './PrismaCategoryRepository';
 
 // User
-export { IUserRepository } from './IUserRepository';
+export type { IUserRepository } from './IUserRepository';
 export { PrismaUserRepository } from './PrismaUserRepository';
 
 // Sale
-export { ISaleRepository } from './ISaleRepository';
+export type { ISaleRepository } from './ISaleRepository';
 export { PrismaSaleRepository } from './PrismaSaleRepository';

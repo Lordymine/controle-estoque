@@ -60,12 +60,20 @@ export default function RootLayout({
             {children}
           </main>
 
-          {/* Optional footer */}
-          <footer className="border-t border-neutral-200 bg-white py-6 mt-auto">
-            <div className="container">
-              <p className="text-center text-sm text-neutral-600">
+          {/* Footer */}
+          <footer className="border-t border-neutral-100 bg-white/50 backdrop-blur-sm py-8">
+            <div className="container flex flex-col items-center justify-between gap-4 md:flex-row">
+              <div className="flex items-center gap-2">
+                <div className="flex h-6 w-6 items-center justify-center rounded bg-primary-600 text-white font-bold text-[10px]">SF</div>
+                <span className="text-sm font-bold text-neutral-900">StockFlow</span>
+              </div>
+              <p className="text-xs text-neutral-500">
                 © {new Date().getFullYear()} Controle de Estoque. Todos os direitos reservados.
               </p>
+              <div className="flex gap-4 text-xs font-medium text-neutral-400">
+                <a href="#" className="hover:text-primary-600">Suporte</a>
+                <a href="#" className="hover:text-primary-600">Documentação</a>
+              </div>
             </div>
           </footer>
         </div>

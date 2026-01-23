@@ -20,20 +20,28 @@ import { Folder, AlertCircle } from "lucide-react";
  */
 
 interface EditCategoryPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export default function EditCategoryPage({ params }: EditCategoryPageProps) {
   const router = useRouter();
-  const categoryId = params.id;
-
+  const [categoryId, setCategoryId] = useState<string>("");
   const [category, setCategory] = useState<Category | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Resolve params promise
   useEffect(() => {
+    params.then((resolvedParams) => {
+      setCategoryId(resolvedParams.id);
+    });
+  }, [params]);
+
+  useEffect(() => {
+    if (!categoryId) return;
+
     async function loadData() {
       try {
         setLoading(true);

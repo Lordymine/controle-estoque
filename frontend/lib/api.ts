@@ -28,7 +28,6 @@ import type {
   UpdateUserInput,
   CreateSaleInput,
   ApiError,
-  ListResponse,
   ProductListParams,
 } from './types';
 
@@ -352,13 +351,13 @@ export class ApiClient {
 
     const options: RequestInit = {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-      },
     };
 
-    // Add body for POST and PUT requests
+    // Add headers and body for POST and PUT requests
     if (data && (method === HttpMethod.POST || method === HttpMethod.PUT)) {
+      options.headers = {
+        'Content-Type': 'application/json',
+      };
       options.body = JSON.stringify(data);
     }
 
@@ -626,7 +625,7 @@ export class ApiClient {
    *
    * @returns Health status object
    */
-  healthCheck: async (): Promise<{ status: string; database: string }> => {
+  healthCheck = async (): Promise<{ status: string; database: string }> => {
     return this.fetch<{ status: string; database: string }>('/health', HttpMethod.GET);
   };
 }

@@ -1,12 +1,18 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Enable React strict mode for better development experience
+  // Enable React strict mode
   reactStrictMode: true,
 
-  // Enable experimental features for Next.js 16.1.1
+  // Next.js 16 Configuration
   experimental: {
     // Optimize package imports for smaller bundle sizes
     optimizePackageImports: ['lucide-react'],
+  },
+
+  // Turbopack configuration (Top level in Next 16)
+  turbopack: {
+    // Setting root explicitly to help with the lockfile warning
+    root: '.',
   },
 
   // Configure image optimization
@@ -14,26 +20,12 @@ const nextConfig = {
     remotePatterns: [],
   },
 
-  // Output configuration for standalone deployments (optional)
+  // Output configuration for standalone deployments
   output: 'standalone',
 
   // TypeScript configuration
   typescript: {
-    // Dangerously allow production builds to successfully complete even if
-    // your project has type errors (default: false in dev, true in build)
     ignoreBuildErrors: false,
-  },
-
-  // ESLint configuration
-  eslint: {
-    // Allow production builds to complete even if ESLint errors are present
-    ignoreDuringBuilds: false,
-  },
-
-  // Webpack configuration (if needed for custom loaders)
-  webpack: (config, { isServer }) => {
-    // Customize webpack config if needed
-    return config;
   },
 };
 
