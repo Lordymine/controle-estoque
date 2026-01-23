@@ -5,6 +5,7 @@ import { prisma, checkDatabaseHealth, disconnectDatabase } from './infrastructur
 import { productRoutes } from './presentation/routes/products.js';
 import { categoryRoutes } from './presentation/routes/categories.js';
 import { userRoutes } from './presentation/routes/users.js';
+import { saleRoutes } from './presentation/routes/sales.js';
 
 /**
  * Creates and configures the Fastify server instance
@@ -43,6 +44,7 @@ export async function createServer() {
   await server.register(productRoutes, { prefix: '/api' });
   await server.register(categoryRoutes, { prefix: '/api' });
   await server.register(userRoutes, { prefix: '/api' });
+  await server.register(saleRoutes, { prefix: '/api' });
 
   // Health check endpoint
   server.get('/health', async (request, reply) => {
