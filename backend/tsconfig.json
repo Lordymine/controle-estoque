@@ -4,7 +4,8 @@
     "target": "ES2017",
     "lib": ["ES2017"],
     "module": "ESNext",
-    "moduleResolution": "bundler",
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
 
     /* Emit */
     "declaration": true,
@@ -35,15 +36,15 @@
     "skipDefaultLibCheck": true,
 
     /* Paths */
-    "baseUrl": "./",
+    "baseUrl": "./src",
     "paths": {
-      "@/*": ["src/*"],
-      "@entities/*": ["src/entities/*"],
-      "@use-cases/*": ["src/use-cases/*"],
-      "@repositories/*": ["src/repositories/*"],
-      "@infrastructure/*": ["src/infrastructure/*"],
-      "@presentation/*": ["src/presentation/*"],
-      "@shared/*": ["src/shared/*"]
+      "@/*": ["./*"],
+      "@entities/*": ["./entities/*"],
+      "@use-cases/*": ["./use-cases/*"],
+      "@repositories/*": ["./repositories/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@presentation/*": ["./presentation/*"],
+      "@shared/*": ["./shared/*"]
     }
   },
   "include": [
