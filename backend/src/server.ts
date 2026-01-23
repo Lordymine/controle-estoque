@@ -2,6 +2,7 @@ import fastify from 'fastify';
 import cors from '@fastify/cors';
 import { ZodTypeProvider } from '@fastify/type-provider-zod';
 import { prisma, checkDatabaseHealth, disconnectDatabase } from './infrastructure/database.js';
+import { productRoutes } from './presentation/routes/products.js';
 
 /**
  * Creates and configures the Fastify server instance
@@ -36,6 +37,9 @@ export async function createServer() {
     credentials: true,
   });
 
+  // Register API routes
+  await server.register(productRoutes, { prefix: '/api' });
+
   // Health check endpoint
   server.get('/health', async (request, reply) => {
     try {
@@ -66,10 +70,11 @@ export async function createServer() {
       description: 'Inventory Control System Backend API',
       endpoints: {
         health: '/health',
-        products: '/products',
-        categories: '/categories',
-        users: '/users',
-        sales: '/sales',
+        api: '/api',
+        products: '/api/products',
+        categories: '/api/categories',
+        users: '/api/users',
+        sales: '/api/sales',
       },
       documentation: 'https://github.com/your-repo/controle-estoque',
     });
