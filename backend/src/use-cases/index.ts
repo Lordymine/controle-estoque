@@ -5,4 +5,5 @@
  */
 
 export * from './CreateProduct';
+export * from './CreateSale';
 export * from './CreateUser';
