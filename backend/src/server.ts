@@ -6,6 +6,7 @@ import { productRoutes } from './presentation/routes/products.js';
 import { categoryRoutes } from './presentation/routes/categories.js';
 import { userRoutes } from './presentation/routes/users.js';
 import { saleRoutes } from './presentation/routes/sales.js';
+import { registerErrorHandlers } from './presentation/middleware/errors.js';
 
 /**
  * Creates and configures the Fastify server instance
@@ -110,33 +111,8 @@ export async function createServer() {
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
-  // Handle uncaught errors
-  server.setErrorHandler((error, request, reply) => {
-    server.log.error(error);
-
-    // Handle validation errors (Zod)
-    if (error.validation) {
-      return reply.status(400).send({
-        error: 'Validation Error',
-        details: error.validation,
-      });
-    }
-
-    // Handle other errors
-    return reply.status(error.statusCode || 500).send({
-      error: error.message || 'Internal Server Error',
-      statusCode: error.statusCode || 500,
-    });
-  });
-
-  // Handle not found errors
-  server.setNotFoundHandler((request, reply) => {
-    reply.status(404).send({
-      error: 'Not Found',
-      message: `Route ${request.method} ${request.url} not found`,
-      statusCode: 404,
-    });
-  });
+  // Register error handling middleware
+  registerErrorHandlers(server);
 
   return server;
 }
