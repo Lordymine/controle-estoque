@@ -1,0 +1,245 @@
+/**
+ * Prisma Sale Repository Implementation
+ *
+ * Concrete implementation of ISaleRepository using Prisma ORM.
+ * Handles the conversion between Prisma database models and domain entities,
+ * including Decimal to number conversion for total field and nested SaleItems.
+ *
+ * This implementation is part of the Infrastructure layer in Clean Architecture.
+ * It implements the interface defined in the Repository layer and depends on
+ * Prisma for data persistence.
+ *
+ * @see ISaleRepository
+ * @see Sale
+ */
+
+import { PrismaClient, Prisma } from '@prisma/client';
+import { ISaleRepository } from './ISaleRepository';
+import { Sale, SaleItem } from '@/entities/Sale';
+
+/**
+ * Prisma-based Sale Repository
+ *
+ * Implements Sale data access using Prisma Client.
+ * Converts between Prisma Decimal fields and domain entity number fields.
+ * Handles nested SaleItem entities.
+ */
+export class PrismaSaleRepository implements ISaleRepository {
+  /**
+   * Constructor
+   *
+   * @param prisma - Prisma Client instance (allows dependency injection for testing)
+   */
+  constructor(private readonly prisma: PrismaClient) {}
+
+  /**
+   * Create a new sale with items
+   *
+   * Converts domain entity to Prisma model, handling Decimal conversion.
+   * Uses a transaction to create the sale and its items atomically.
+   * Throws error if foreign key constraint is violated.
+   *
+   * @param sale - Sale entity to create
+   * @throws Error if creation fails
+   */
+  async create(sale: Sale): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Create the sale
+        await tx.sale.create({
+          data: {
+            id: sale.id,
+            userId: sale.userId,
+            // Convert number to Prisma Decimal for total
+            total: this.toPrismaDecimal(sale.total),
+            createdAt: sale.createdAt,
+            // Create nested items
+            items: {
+              create: sale.items.map((item) => ({
+                id: item.id,
+                quantity: item.quantity,
+                price: this.toPrismaDecimal(item.price),
+                saleId: sale.id,
+                productId: item.productId,
+              })),
+            },
+          },
+        });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        // Foreign key constraint violation
+        if (error.code === 'P2003') {
+          throw new Error(
+            `User with ID '${sale.userId}' does not exist`
+          );
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Find a sale by ID with items
+   *
+   * Converts Prisma model to domain entity, handling Decimal conversion.
+   *
+   * @param id - Sale ID to search for
+   * @returns Sale entity with items if found, null otherwise
+   */
+  async findById(id: string): Promise<Sale | null> {
+    const saleModel = await this.prisma.sale.findUnique({
+      where: { id },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!saleModel) {
+      return null;
+    }
+
+    return this.toEntity(saleModel);
+  }
+
+  /**
+   * Find all sales with items
+   *
+   * @returns Array of all sale entities with their items
+   */
+  async findAll(): Promise<Sale[]> {
+    const sales = await this.prisma.sale.findMany({
+      include: {
+        items: true,
+      },
+    });
+
+    return sales.map((sale) => this.toEntity(sale));
+  }
+
+  /**
+   * Delete a sale by ID
+   *
+   * Cascade deletes sale items automatically via Prisma schema relation.
+   *
+   * @param id - Sale ID to delete
+   * @throws Error if sale doesn't exist or deletion fails
+   */
+  async delete(id: string): Promise<void> {
+    try {
+      await this.prisma.sale.delete({
+        where: { id },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        // Record not found
+        if (error.code === 'P2025') {
+          throw new Error(`Sale with ID '${id}' not found`);
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Check if a sale exists by ID
+   *
+   * Uses count() for efficient existence check (returns 0 or 1).
+   *
+   * @param id - Sale ID to check
+   * @returns true if sale exists, false otherwise
+   */
+  async exists(id: string): Promise<boolean> {
+    const count = await this.prisma.sale.count({
+      where: { id },
+    });
+
+    return count > 0;
+  }
+
+  /**
+   * Find all sales for a specific user
+   *
+   * @param userId - User ID to filter by
+   * @returns Array of sales belonging to the specified user
+   */
+  async findByUserId(userId: string): Promise<Sale[]> {
+    const sales = await this.prisma.sale.findMany({
+      where: { userId },
+      include: {
+        items: true,
+      },
+    });
+
+    return sales.map((sale) => this.toEntity(sale));
+  }
+
+  /**
+   * Convert Prisma Sale model to domain Sale entity
+   *
+   * Handles Decimal to number conversion for total field and nested items.
+   * This is a private helper method to centralize conversion logic.
+   *
+   * @param saleModel - Prisma Sale model with items
+   * @returns Sale domain entity
+   * @private
+   */
+  private toEntity(saleModel: {
+    id: string;
+    userId: string;
+    total: Prisma.Decimal;
+    createdAt: Date;
+    items: Array<{
+      id: string;
+      quantity: number;
+      price: Prisma.Decimal;
+      saleId: string;
+      productId: string;
+    }>;
+  }): Sale {
+    return Sale.fromObject({
+      id: saleModel.id,
+      userId: saleModel.userId,
+      // Convert Prisma Decimal to number for total
+      total: this.fromPrismaDecimal(saleModel.total),
+      createdAt: saleModel.createdAt,
+      items: saleModel.items.map((item) => ({
+        id: item.id,
+        quantity: item.quantity,
+        // Convert Prisma Decimal to number for item price
+        price: this.fromPrismaDecimal(item.price),
+        saleId: item.saleId,
+        productId: item.productId,
+      })),
+    });
+  }
+
+  /**
+   * Convert number to Prisma Decimal
+   *
+   * Used when writing data to the database.
+   *
+   * @param value - Number value to convert
+   * @returns Prisma Decimal
+   * @private
+   */
+  private toPrismaDecimal(value: number): Prisma.Decimal {
+    // Prisma.Decimal constructor accepts number
+    return new Prisma.Decimal(value);
+  }
+
+  /**
+   * Convert Prisma Decimal to number
+   *
+   * Used when reading data from the database.
+   * Uses toNumber() method for precise conversion.
+   *
+   * @param decimal - Prisma Decimal value
+   * @returns Number value
+   * @private
+   */
+  private fromPrismaDecimal(decimal: Prisma.Decimal): number {
+    // toNumber() converts Decimal to number
+    return decimal.toNumber();
+  }
+}
