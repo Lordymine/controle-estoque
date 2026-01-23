@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import { ZodTypeProvider } from '@fastify/type-provider-zod';
 import { prisma, checkDatabaseHealth, disconnectDatabase } from './infrastructure/database.js';
 import { productRoutes } from './presentation/routes/products.js';
+import { categoryRoutes } from './presentation/routes/categories.js';
 
 /**
  * Creates and configures the Fastify server instance
@@ -39,6 +40,7 @@ export async function createServer() {
 
   // Register API routes
   await server.register(productRoutes, { prefix: '/api' });
+  await server.register(categoryRoutes, { prefix: '/api' });
 
   // Health check endpoint
   server.get('/health', async (request, reply) => {
