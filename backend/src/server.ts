@@ -1,6 +1,6 @@
 import fastify from 'fastify';
 import cors from '@fastify/cors';
-import { ZodTypeProvider } from '@fastify/type-provider-zod';
+import { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { prisma, checkDatabaseHealth, disconnectDatabase } from './infrastructure/database.js';
 import { productRoutes } from './presentation/routes/products.js';
 import { categoryRoutes } from './presentation/routes/categories.js';
