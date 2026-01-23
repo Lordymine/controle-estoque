@@ -48,6 +48,22 @@ These tests validate that the frontend API client (`@/lib/api.ts`) correctly com
 - ✅ Verify transaction rollback on failure
 - ✅ Handle foreign key constraints
 
+### Sales Flow with Stock Deduction (Subtask 7-2)
+- ✅ Create product with stock=10
+- ✅ Create sale with quantity=3
+- ✅ Verify sale recorded in database
+- ✅ Verify product stock now=7
+- ✅ Attempt sale with quantity=10 (insufficient stock)
+- ✅ Verify error: insufficient stock (HTTP 422)
+- ✅ Verify stock still=7 (transaction rolled back)
+- ✅ Sale with exact remaining stock
+- ✅ Sale rejection when stock=0
+- ✅ Multi-product sales with stock deduction
+- ✅ Failure when ANY product has insufficient stock
+- ✅ No stock deducted when multi-product sale fails
+- ✅ Transaction integrity on concurrent attempts
+- ✅ Complete sales flow summary
+
 ### Error Handling
 - ✅ Validation errors with detailed messages
 - ✅ Duplicate resource conflicts (409)
@@ -213,11 +229,16 @@ steps:
 4. **Error Cases**: Tests verify both success and failure scenarios
 5. **Realism**: Tests use realistic data matching production patterns
 
+## Test Files
+
+- **api-integration.test.ts**: General CRUD integration tests for all entities
+- **sales-stock-deduction.test.ts**: Comprehensive sales flow verification (subtask 7-2)
+
 ## Next Steps
 
 After integration tests pass:
 
-1. Run subtask-7-2: Verify sales flow with stock deduction
+1. ✅ Run subtask-7-2: Verify sales flow with stock deduction (COMPLETED)
 2. Implement subtask-7-3: E2E tests with Playwright
 3. Run subtask-7-4: Security audit
 4. Complete subtask-7-5: Final dependency verification
