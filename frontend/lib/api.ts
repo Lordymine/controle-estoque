@@ -6,7 +6,8 @@
  *
  * Features:
  * - Type-safe request/response handling
- * - Consistent error handling
+ * - Consistent error handling with user-friendly messages
+ * - Loading state tracking for UI feedback
  * - Base URL configuration via environment variable
  * - Automatic JSON serialization
  * - Proper HTTP headers and status codes
@@ -69,6 +70,61 @@ export class ApiRequestError extends Error {
 }
 
 /**
+ * Loading state tracker for API requests.
+ *
+ * Tracks ongoing requests by endpoint to show loading indicators in the UI.
+ */
+class LoadingStateTracker {
+  private loadingRequests = new Set<string>();
+
+  /**
+   * Marks a request as loading.
+   *
+   * @param key - Unique request identifier
+   */
+  start(key: string): void {
+    this.loadingRequests.add(key);
+  }
+
+  /**
+   * Marks a request as completed.
+   *
+   * @param key - Unique request identifier
+   */
+  end(key: string): void {
+    this.loadingRequests.delete(key);
+  }
+
+  /**
+   * Checks if a specific request is loading.
+   *
+   * @param key - Unique request identifier
+   * @returns True if request is loading
+   */
+  isLoading(key: string): boolean {
+    return this.loadingRequests.has(key);
+  }
+
+  /**
+   * Checks if any request is loading.
+   *
+   * @returns True if any request is loading
+   */
+  hasAnyLoading(): boolean {
+    return this.loadingRequests.size > 0;
+  }
+
+  /**
+   * Gets count of loading requests.
+   *
+   * @returns Number of loading requests
+   */
+  getLoadingCount(): number {
+    return this.loadingRequests.size;
+  }
+}
+
+/**
  * API Client class for backend communication.
  *
  * Provides type-safe methods for all API endpoints.
@@ -101,6 +157,7 @@ export class ApiRequestError extends Error {
  */
 export class ApiClient {
   private baseUrl: string;
+  private loadingTracker = new LoadingStateTracker();
 
   /**
    * Creates a new API client instance.
@@ -112,7 +169,169 @@ export class ApiClient {
   }
 
   /**
-   * Core fetch method with error handling.
+   * Checks if a specific request is currently loading.
+   *
+   * Useful for showing loading spinners in the UI.
+   *
+   * @param endpoint - API endpoint path
+   * @param method - HTTP method
+   * @returns True if request is in progress
+   *
+   * @example
+   * ```tsx
+   * const [loading, setLoading] = useState(false);
+   *
+   * useEffect(() => {
+   *   setLoading(api.isLoading('/api/products', 'GET'));
+   * }, []);
+   * ```
+   */
+  isLoading(endpoint: string, method: string = 'GET'): boolean {
+    const key = `${method}:${endpoint}`;
+    return this.loadingTracker.isLoading(key);
+  }
+
+  /**
+   * Checks if any API request is currently loading.
+   *
+   * Useful for global loading indicators.
+   *
+   * @returns True if any request is in progress
+   */
+  hasAnyLoading(): boolean {
+    return this.loadingTracker.hasAnyLoading();
+  }
+
+  /**
+   * Gets the count of currently loading requests.
+   *
+   * @returns Number of loading requests
+   */
+  getLoadingCount(): number {
+    return this.loadingTracker.getLoadingCount();
+  }
+
+  /**
+   * Converts API errors to user-friendly Portuguese messages.
+   *
+   * @param error - Error object or unknown value
+   * @returns User-friendly error message in Portuguese
+   */
+  getUserMessage(error: unknown): string {
+    // Network error (status 0)
+    if (error instanceof ApiRequestError && error.statusCode === 0) {
+      return 'Erro de conexão. Verifique sua internet e tente novamente.';
+    }
+
+    // API errors with status codes
+    if (error instanceof ApiRequestError) {
+      const status = error.statusCode;
+
+      switch (status) {
+        case 400:
+          return 'Dados inválidos. Verifique as informações e tente novamente.';
+        case 401:
+          return 'Não autorizado. Faça login para continuar.';
+        case 403:
+          return 'Você não tem permissão para realizar esta ação.';
+        case 404:
+          return 'Recurso não encontrado. Pode ter sido removido.';
+        case 409:
+          return error.details?.message || 'Conflito de dados. Este item já pode existir.';
+        case 422:
+          return error.details?.message || 'Dados inválidos. Verifique os campos e tente novamente.';
+        case 429:
+          return 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.';
+        case 500:
+          return 'Erro interno do servidor. Tente novamente em alguns instantes.';
+        case 503:
+          return 'Serviço temporariamente indisponível. Tente novamente mais tarde.';
+        default:
+          if (status >= 400 && status < 500) {
+            return error.details?.message || `Erro na solicitação (${status}).`;
+          }
+          if (status >= 500) {
+            return 'Erro do servidor. Nossa equipe foi notificada.';
+          }
+      }
+
+      return error.details?.message || error.message || 'Ocorreu um erro inesperado.';
+    }
+
+    // Generic errors
+    if (error instanceof Error) {
+      return error.message || 'Ocorreu um erro inesperado.';
+    }
+
+    return 'Ocorreu um erro desconhecido. Tente novamente.';
+  }
+
+  /**
+   * Extracts error details for validation errors.
+   *
+   * Useful for showing field-specific errors in forms.
+   *
+   * @param error - Error object
+   * @returns Object mapping field names to error messages, or null
+   *
+   * @example
+   * ```tsx
+   * try {
+   *   await api.products.create(data);
+   * } catch (error) {
+   *   const fieldErrors = api.getFieldErrors(error);
+   *   if (fieldErrors) {
+   *     setErrors(fieldErrors);
+   *   } else {
+   *     setSubmitError(api.getUserMessage(error));
+   *   }
+   * }
+   * ```
+   */
+  getFieldErrors(error: unknown): Record<string, string> | null {
+    if (error instanceof ApiRequestError && error.details?.message) {
+      // Try to parse validation errors from message
+      // Backend sends errors like "Name is required, Email is invalid"
+      const message = error.details.message;
+
+      // Check for common field patterns
+      const fieldPatterns: Record<string, RegExp> = {
+        name: /nome|name/i,
+        email: /e-mail|email/i,
+        password: /senha|password/i,
+        role: /papel|cargo|role/i,
+        description: /descrição|description/i,
+        price: /preço|price/i,
+        quantity: /quantidade|quantity/i,
+        categoryId: /categoria|category/i,
+        userId: /usuário|user/i,
+      };
+
+      const errors: Record<string, string> = {};
+
+      // Split message by comma or semicolon
+      const parts = message.split(/[;,]/);
+
+      for (const part of parts) {
+        const trimmed = part.trim();
+
+        // Find matching field
+        for (const [field, pattern] of Object.entries(fieldPatterns)) {
+          if (pattern.test(trimmed)) {
+            errors[field] = trimmed;
+            break;
+          }
+        }
+      }
+
+      return Object.keys(errors).length > 0 ? errors : null;
+    }
+
+    return null;
+  }
+
+  /**
+   * Core fetch method with error handling and loading state tracking.
    *
    * @param endpoint - API endpoint path (e.g., '/products')
    * @param method - HTTP method (GET, POST, PUT, DELETE)
@@ -126,6 +345,10 @@ export class ApiClient {
     data?: unknown
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
+    const loadingKey = `${method}:${endpoint}`;
+
+    // Track loading state
+    this.loadingTracker.start(loadingKey);
 
     const options: RequestInit = {
       method,
@@ -153,8 +376,8 @@ export class ApiClient {
 
       // Handle error responses (4xx, 5xx)
       const errorData: ApiError = await response.json().catch(() => ({
-        error: 'Unknown Error',
-        message: `Request failed with status ${response.status}`,
+        error: 'Erro Desconhecido',
+        message: `A solicitação falhou com status ${response.status}`,
         statusCode: response.status,
         timestamp: new Date().toISOString(),
       }));
@@ -172,9 +395,12 @@ export class ApiClient {
 
       // Wrap network errors
       throw new ApiRequestError(
-        `Network error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        `Erro de rede: ${error instanceof Error ? error.message : 'Erro desconhecido'}`,
         0
       );
+    } finally {
+      // Always clear loading state
+      this.loadingTracker.end(loadingKey);
     }
   }
 
