@@ -14,8 +14,8 @@ model Product {
   id             String    @id @default(cuid())
   name           String
   description    String?
-  purchasePrice  Decimal   @db.Decimal(10, 2)  // Valor de compra
-  salePrice      Decimal   @db.Decimal(10, 2)  // Valor de venda
+  purchasePrice  Decimal   // Valor de compra
+  salePrice      Decimal   // Valor de venda
   stockQuantity  Int       @default(0)
   categoryId     String
   category       Category  @relation(fields: [categoryId], references: [id])
@@ -44,7 +44,7 @@ model User {
 
 model Sale {
   id         String     @id @default(cuid())
-  total      Decimal    @db.Decimal(10, 2)
+  total      Decimal
   userId     String
   user       User       @relation(fields: [userId], references: [id])
   createdAt  DateTime   @default(now())
@@ -54,7 +54,7 @@ model Sale {
 model SaleItem {
   id        String   @id @default(cuid())
   quantity  Int
-  price     Decimal  @db.Decimal(10, 2)
+  price     Decimal
   saleId    String
   sale      Sale     @relation(fields: [saleId], references: [id])
   productId String
