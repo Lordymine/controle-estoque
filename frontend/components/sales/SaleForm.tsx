@@ -1,17 +1,23 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { Product, User, CreateSaleInput } from "@/lib/types";
+import type { CreateSaleInput, Product, User } from "@/lib/types";
 import {
-  ArrowLeft,
-  Save,
-  Loader2,
-  Plus,
-  Trash2,
-  Package,
+  getAggregatedSaleItems,
+  getStockValidationErrors,
+  isProductSelectedInAnotherItem,
+  type SaleFormItemInput,
+} from "./saleForm.helpers";
+import {
   AlertCircle,
+  ArrowLeft,
+  Loader2,
+  Package,
+  Plus,
+  Save,
+  Trash2,
 } from "lucide-react";
 
 /**
@@ -30,11 +36,6 @@ import {
  * - Loading and error states
  */
 
-interface SaleItemInput {
-  productId: string;
-  quantity: string;
-}
-
 interface SaleFormProps {
   /** Users array (if undefined, will fetch from API) */
   users?: User[];
@@ -47,7 +48,7 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
 
   // Form state
   const [userId, setUserId] = useState("");
-  const [items, setItems] = useState<SaleItemInput[]>([
+  const [items, setItems] = useState<SaleFormItemInput[]>([
     { productId: "", quantity: "" },
   ]);
 
@@ -63,7 +64,6 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [stockValidationErrors, setStockValidationErrors] = useState<Record<string, string>>({});
 
-  // Fetch data on mount if not provided
   useEffect(() => {
     async function loadData() {
       try {
@@ -72,15 +72,16 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           const usersData = await api.users.list();
           setUsers(usersData);
         }
+
         if (!initialProducts) {
           setLoadingProducts(true);
           const productsData = await api.products.list();
           setProducts(productsData);
         }
-      } catch (err) {
+      } catch {
         setErrors((prev) => ({
           ...prev,
-          _form: "Erro ao carregar dados. Tente atualizar a página.",
+          _form: "Erro ao carregar dados. Tente atualizar a pagina.",
         }));
       } finally {
         setLoadingUsers(false);
@@ -89,49 +90,37 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
     }
 
     loadData();
-  }, [initialUsers, initialProducts]);
+  }, [initialProducts, initialUsers]);
 
   /**
    * Calculates the total sale amount.
    */
   function calculateTotal(): number {
     let total = 0;
+
     for (const item of items) {
-      if (item.productId && item.quantity) {
-        const product = products.find((p) => p.id === item.productId);
-        const quantity = Number.parseInt(item.quantity, 10);
-        if (product && !Number.isNaN(quantity)) {
-          total += product.salePrice * quantity;
-        }
+      if (!item.productId || !item.quantity) {
+        continue;
+      }
+
+      const product = products.find((currentProduct) => currentProduct.id === item.productId);
+      const quantity = Number.parseInt(item.quantity, 10);
+
+      if (product && !Number.isNaN(quantity)) {
+        total += product.salePrice * quantity;
       }
     }
+
     return total;
   }
 
   /**
    * Validates stock availability for all items.
    */
-  function validateStock(): boolean {
-    const stockErrors: Record<string, string> = {};
-    let isValid = true;
-
-    items.forEach((item, index) => {
-      if (item.productId && item.quantity) {
-        const product = products.find((p) => p.id === item.productId);
-        const quantity = Number.parseInt(item.quantity, 10);
-
-        if (product && !Number.isNaN(quantity)) {
-          if (quantity > product.stockQuantity) {
-            stockErrors[`item-${index}`] =
-              `Estoque insuficiente. Disponível: ${product.stockQuantity}`;
-            isValid = false;
-          }
-        }
-      }
-    });
-
+  function validateStock(targetItems: SaleFormItemInput[] = items): boolean {
+    const stockErrors = getStockValidationErrors(targetItems, products);
     setStockValidationErrors(stockErrors);
-    return isValid;
+    return Object.keys(stockErrors).length === 0;
   }
 
   /**
@@ -140,12 +129,10 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
   function validateForm(): boolean {
     const newErrors: Record<string, string> = {};
 
-    // User validation
     if (!userId) {
-      newErrors.userId = "Selecione um usuário";
+      newErrors.userId = "Selecione um usuario";
     }
 
-    // Items validation
     if (items.length === 0) {
       newErrors._items = "Adicione pelo menos um item";
     } else {
@@ -153,12 +140,14 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
         if (!item.productId) {
           newErrors[`item-${index}-product`] = "Selecione um produto";
         }
+
         if (!item.quantity) {
           newErrors[`item-${index}-quantity`] = "Digite a quantidade";
         } else {
           const quantity = Number.parseInt(item.quantity, 10);
+
           if (Number.isNaN(quantity) || quantity <= 0) {
-            newErrors[`item-${index}-quantity`] = "Quantidade deve ser um número positivo";
+            newErrors[`item-${index}-quantity`] = "Quantidade deve ser um numero positivo";
           }
         }
       });
@@ -173,13 +162,15 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
    */
   function handleUserChange(e: React.ChangeEvent<HTMLSelectElement>) {
     setUserId(e.target.value);
+
     if (errors.userId) {
       setErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors.userId;
-        return newErrors;
+        const nextErrors = { ...prev };
+        delete nextErrors.userId;
+        return nextErrors;
       });
     }
+
     if (submitError) {
       setSubmitError(null);
     }
@@ -188,29 +179,21 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
   /**
    * Handles item field changes.
    */
-  function handleItemChange(index: number, field: keyof SaleItemInput, value: string) {
+  function handleItemChange(index: number, field: keyof SaleFormItemInput, value: string) {
     const newItems = [...items];
+
     if (newItems[index]) {
       newItems[index][field] = value;
     }
+
     setItems(newItems);
 
-    // Clear error for this field
     const errorKey = `item-${index}-${field === "productId" ? "product" : "quantity"}`;
     if (errors[errorKey]) {
       setErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[errorKey];
-        return newErrors;
-      });
-    }
-
-    // Clear stock validation error when user changes values
-    if (stockValidationErrors[`item-${index}`]) {
-      setStockValidationErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[`item-${index}`];
-        return newErrors;
+        const nextErrors = { ...prev };
+        delete nextErrors[errorKey];
+        return nextErrors;
       });
     }
 
@@ -218,46 +201,39 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
       setSubmitError(null);
     }
 
-    // Validate stock after changes
-    if (field === "productId" || field === "quantity") {
-      setTimeout(() => validateStock(), 0);
-    }
+    validateStock(newItems);
   }
 
   /**
    * Adds a new item row.
    */
   function addItem() {
-    setItems([...items, { productId: "", quantity: "" }]);
+    const newItems = [...items, { productId: "", quantity: "" }];
+    setItems(newItems);
+    validateStock(newItems);
   }
 
   /**
    * Removes an item row.
    */
   function removeItem(index: number) {
-    if (items.length > 1) {
-      const newItems = items.filter((_, i) => i !== index);
-      setItems(newItems);
-
-      // Clear errors for removed item
-      const errorKeys = Object.keys(errors).filter((key) => key.startsWith(`item-${index}-`));
-      if (errorKeys.length > 0) {
-        setErrors((prev) => {
-          const newErrors = { ...prev };
-          errorKeys.forEach((key) => delete newErrors[key]);
-          return newErrors;
-        });
-      }
-
-      // Clear stock validation error for removed item
-      if (stockValidationErrors[`item-${index}`]) {
-        setStockValidationErrors((prev) => {
-          const newErrors = { ...prev };
-          delete newErrors[`item-${index}`];
-          return newErrors;
-        });
-      }
+    if (items.length <= 1) {
+      return;
     }
+
+    const newItems = items.filter((_, currentIndex) => currentIndex !== index);
+    setItems(newItems);
+
+    const errorKeys = Object.keys(errors).filter((key) => key.startsWith(`item-${index}-`));
+    if (errorKeys.length > 0) {
+      setErrors((prev) => {
+        const nextErrors = { ...prev };
+        errorKeys.forEach((key) => delete nextErrors[key]);
+        return nextErrors;
+      });
+    }
+
+    validateStock(newItems);
   }
 
   /**
@@ -266,14 +242,12 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    // Validate form
     if (!validateForm()) {
       return;
     }
 
-    // Validate stock
-    if (!validateStock()) {
-      setSubmitError("Alguns itens têm estoque insuficiente. Verifique as quantidades.");
+    if (!validateStock(items)) {
+      setSubmitError("Alguns itens tem estoque insuficiente. Verifique as quantidades.");
       return;
     }
 
@@ -281,20 +255,13 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
       setSubmitting(true);
       setSubmitError(null);
 
-      // Prepare sale data
       const saleData: CreateSaleInput = {
         userId,
-        items: items
-          .filter((item) => item.productId && item.quantity)
-          .map((item) => ({
-            productId: item.productId,
-            quantity: Number.parseInt(item.quantity, 10),
-          })),
+        items: getAggregatedSaleItems(items),
       };
 
       await api.sales.create(saleData);
 
-      // Navigate back to sales list on success
       router.push("/sales");
       router.refresh();
     } catch (err) {
@@ -320,7 +287,6 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
 
   return (
     <div className="mx-auto max-w-4xl">
-      {/* Header */}
       <div className="mb-6">
         <button
           type="button"
@@ -336,9 +302,7 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
         </p>
       </div>
 
-      {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-6 rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-        {/* Submit error */}
         {submitError && (
           <div className="rounded-lg border-2 border-error-200 bg-error-50 p-4">
             <div className="flex items-center gap-3">
@@ -353,10 +317,9 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           </div>
         )}
 
-        {/* User selection */}
         <div>
           <label htmlFor="userId" className="block text-sm font-medium text-neutral-900">
-            Usuário <span className="text-error-600">*</span>
+            Usuario <span className="text-error-600">*</span>
           </label>
           <select
             id="userId"
@@ -368,7 +331,7 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
               : "mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500 focus:outline-none"
             }
           >
-            <option value="">Selecione um usuário</option>
+            <option value="">Selecione um usuario</option>
             {users.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name} ({user.email})
@@ -378,20 +341,19 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           {errors.userId ? (
             <p className="mt-1 text-sm text-error-600">{errors.userId}</p>
           ) : loadingUsers ? (
-            <p className="mt-1 text-xs text-neutral-500">Carregando usuários...</p>
+            <p className="mt-1 text-xs text-neutral-500">Carregando usuarios...</p>
           ) : users.length === 0 ? (
             <p className="mt-1 text-xs text-warning-600">
-              Nenhum usuário encontrado.{" "}
+              Nenhum usuario encontrado.{" "}
               <a href="/users/new" className="underline">
-                Criar usuário
+                Criar usuario
               </a>
             </p>
           ) : (
-            <p className="mt-1 text-xs text-neutral-500">Selecione o usuário responsável pela venda</p>
+            <p className="mt-1 text-xs text-neutral-500">Selecione o usuario responsavel pela venda</p>
           )}
         </div>
 
-        {/* Items section */}
         <div>
           <div className="flex items-center justify-between">
             <label className="block text-sm font-medium text-neutral-900">
@@ -411,7 +373,6 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           <div className="mt-3 space-y-3">
             {items.map((item, index) => (
               <div key={index} className="flex gap-3">
-                {/* Product dropdown */}
                 <div className="flex-1">
                   <select
                     value={item.productId}
@@ -423,18 +384,26 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
                     }
                   >
                     <option value="">Selecione um produto</option>
-                    {products.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name} - {formatCurrency(product.salePrice)} (Estoque: {product.stockQuantity})
-                      </option>
-                    ))}
+                    {products.map((product) => {
+                      const selectedInAnotherItem = isProductSelectedInAnotherItem(items, product.id, index);
+
+                      return (
+                        <option
+                          key={product.id}
+                          value={product.id}
+                          disabled={selectedInAnotherItem}
+                        >
+                          {product.name} - {formatCurrency(product.salePrice)} (Estoque: {product.stockQuantity})
+                          {selectedInAnotherItem ? " - Ja selecionado" : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                   {errors[`item-${index}-product`] && (
                     <p className="mt-1 text-sm text-error-600">{errors[`item-${index}-product`]}</p>
                   )}
                 </div>
 
-                {/* Quantity input */}
                 <div className="w-32">
                   <input
                     type="number"
@@ -456,20 +425,18 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
                   )}
                 </div>
 
-                {/* Item total */}
                 {item.productId && item.quantity && (
                   <div className="flex w-40 items-center rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
                     <Package className="mr-2 h-4 w-4 text-neutral-500" />
                     <span className="text-sm font-medium text-neutral-900">
                       {formatCurrency(
-                        (products.find((p) => p.id === item.productId)?.salePrice ?? 0) *
-                          Number.parseInt(item.quantity) || 0
+                        (products.find((product) => product.id === item.productId)?.salePrice ?? 0) *
+                          Number.parseInt(item.quantity, 10) || 0,
                       )}
                     </span>
                   </div>
                 )}
 
-                {/* Remove button */}
                 {items.length > 1 && (
                   <button
                     type="button"
@@ -490,7 +457,6 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           )}
         </div>
 
-        {/* Total section */}
         <div className="rounded-lg bg-primary-50 p-4">
           <div className="flex items-center justify-between">
             <div>
@@ -503,7 +469,6 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           </div>
         </div>
 
-        {/* Form actions */}
         <div className="flex items-center justify-end gap-3 border-t border-neutral-200 pt-6">
           <button
             type="button"
@@ -532,9 +497,8 @@ export function SaleForm({ users: initialUsers, products: initialProducts }: Sal
           </button>
         </div>
 
-        {/* Required fields notice */}
         <p className="text-center text-xs text-neutral-500">
-          <span className="text-error-600">*</span> Campos obrigatórios
+          <span className="text-error-600">*</span> Campos obrigatorios
         </p>
       </form>
     </div>
