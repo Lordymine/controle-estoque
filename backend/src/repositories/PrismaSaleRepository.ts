@@ -14,8 +14,13 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
-import { ISaleRepository } from './ISaleRepository';
-import { Sale, SaleItem } from '@/entities/Sale';
+import { Decimal } from '@prisma/client/runtime/library';
+import {
+  CreateSaleDraft,
+  CreateSaleDraftItem,
+  ISaleRepository,
+} from './ISaleRepository';
+import { Sale } from '@/entities/Sale';
 
 /**
  * Prisma-based Sale Repository
@@ -32,6 +37,139 @@ export class PrismaSaleRepository implements ISaleRepository {
    */
   constructor(private readonly prisma: PrismaClient) {}
 
+  async createWithStockValidation(draft: CreateSaleDraft): Promise<Sale> {
+    try {
+      return await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const user = await tx.user.findUnique({
+          where: { id: draft.userId },
+          select: { id: true },
+        });
+
+        if (!user) {
+          throw new Error(`User with ID ${draft.userId} not found`);
+        }
+
+        const aggregatedItems = this.aggregateItemsByProductId(draft.items);
+        const productIds = aggregatedItems.map((item) => item.productId);
+        const products = await tx.product.findMany({
+          where: {
+            id: {
+              in: productIds,
+            },
+          },
+          select: {
+            id: true,
+            name: true,
+            salePrice: true,
+            stockQuantity: true,
+          },
+        });
+        const productMap = new Map(
+          products.map((product) => [product.id, product] as const)
+        );
+
+        for (const aggregatedItem of aggregatedItems) {
+          const product = productMap.get(aggregatedItem.productId);
+
+          if (!product) {
+            throw new Error(`Product with ID ${aggregatedItem.productId} not found`);
+          }
+
+          if (product.stockQuantity < aggregatedItem.quantity) {
+            throw new Error(
+              `Insufficient stock for product ${product.name}. Available: ${product.stockQuantity}, Requested: ${aggregatedItem.quantity}`
+            );
+          }
+        }
+
+        const updatedAt = new Date();
+
+        for (const aggregatedItem of aggregatedItems) {
+          const result = await tx.product.updateMany({
+            where: {
+              id: aggregatedItem.productId,
+              stockQuantity: {
+                gte: aggregatedItem.quantity,
+              },
+            },
+            data: {
+              stockQuantity: {
+                decrement: aggregatedItem.quantity,
+              },
+              updatedAt,
+            },
+          });
+
+          if (result.count !== 1) {
+            const currentProduct = await tx.product.findUnique({
+              where: { id: aggregatedItem.productId },
+              select: {
+                name: true,
+                stockQuantity: true,
+              },
+            });
+
+            if (!currentProduct) {
+              throw new Error(`Product with ID ${aggregatedItem.productId} not found`);
+            }
+
+            throw new Error(
+              `Insufficient stock for product ${currentProduct.name}. Available: ${currentProduct.stockQuantity}, Requested: ${aggregatedItem.quantity}`
+            );
+          }
+        }
+
+        const sale = Sale.fromObject({
+          id: draft.id,
+          userId: draft.userId,
+          total: draft.items.reduce((sum, item) => {
+            const product = productMap.get(item.productId);
+
+            if (!product) {
+              throw new Error(`Product with ID ${item.productId} not found`);
+            }
+
+            return sum + (item.quantity * this.fromPrismaDecimal(product.salePrice));
+          }, 0),
+          createdAt: draft.createdAt,
+          items: draft.items.map((item) => {
+            const product = productMap.get(item.productId);
+
+            if (!product) {
+              throw new Error(`Product with ID ${item.productId} not found`);
+            }
+
+            return {
+              id: item.id,
+              quantity: item.quantity,
+              price: this.fromPrismaDecimal(product.salePrice),
+              saleId: draft.id,
+              productId: item.productId,
+            };
+          }),
+        });
+
+        await this.createInTransaction(tx, sale);
+
+        return sale;
+      });
+    } catch (error) {
+      if (this.isKnownRequestError(error)) {
+        if (error.code === 'P2002') {
+          throw new Error(`Sale with ID '${draft.id}' already exists`);
+        }
+
+        if (error.code === 'P2003') {
+          throw new Error(
+            `Unable to persist sale '${draft.id}' due to missing related records`
+          );
+        }
+      }
+
+      throw error;
+    }
+  }
+
   /**
    * Create a new sale with items
    *
@@ -44,29 +182,11 @@ export class PrismaSaleRepository implements ISaleRepository {
    */
   async create(sale: Sale): Promise<void> {
     try {
-      await this.prisma.$transaction(async (tx) => {
-        // Create the sale
-        await tx.sale.create({
-          data: {
-            id: sale.id,
-            userId: sale.userId,
-            // Convert number to Prisma Decimal for total
-            total: this.toPrismaDecimal(sale.total),
-            createdAt: sale.createdAt,
-            // Create nested items (Prisma automatically sets saleId)
-            items: {
-              create: sale.items.map((item) => ({
-                id: item.id,
-                quantity: item.quantity,
-                price: this.toPrismaDecimal(item.price),
-                productId: item.productId,
-              })),
-            },
-          },
-        });
+      await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        await this.createInTransaction(tx, sale);
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (this.isKnownRequestError(error)) {
         // Foreign key constraint violation
         if (error.code === 'P2003') {
           throw new Error(
@@ -130,7 +250,7 @@ export class PrismaSaleRepository implements ISaleRepository {
         where: { id },
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (this.isKnownRequestError(error)) {
         // Record not found
         if (error.code === 'P2025') {
           throw new Error(`Sale with ID '${id}' not found`);
@@ -186,12 +306,12 @@ export class PrismaSaleRepository implements ISaleRepository {
   private toEntity(saleModel: {
     id: string;
     userId: string;
-    total: Prisma.Decimal;
+    total: Decimal;
     createdAt: Date;
     items: Array<{
       id: string;
       quantity: number;
-      price: Prisma.Decimal;
+      price: Decimal;
       saleId: string;
       productId: string;
     }>;
@@ -222,9 +342,49 @@ export class PrismaSaleRepository implements ISaleRepository {
    * @returns Prisma Decimal
    * @private
    */
-  private toPrismaDecimal(value: number): Prisma.Decimal {
+  private toPrismaDecimal(value: number): Decimal {
     // Prisma.Decimal constructor accepts number
-    return new Prisma.Decimal(value);
+    return new Decimal(value);
+  }
+
+  private async createInTransaction(
+    tx: Prisma.TransactionClient,
+    sale: Sale
+  ): Promise<void> {
+    await tx.sale.create({
+      data: {
+        id: sale.id,
+        userId: sale.userId,
+        total: this.toPrismaDecimal(sale.total),
+        createdAt: sale.createdAt,
+        items: {
+          create: sale.items.map((item) => ({
+            id: item.id,
+            quantity: item.quantity,
+            price: this.toPrismaDecimal(item.price),
+            productId: item.productId,
+          })),
+        },
+      },
+    });
+  }
+
+  private aggregateItemsByProductId(
+    items: CreateSaleDraftItem[]
+  ): Array<{ productId: string; quantity: number }> {
+    const quantities = new Map<string, number>();
+
+    for (const item of items) {
+      quantities.set(
+        item.productId,
+        (quantities.get(item.productId) ?? 0) + item.quantity
+      );
+    }
+
+    return Array.from(quantities.entries()).map(([productId, quantity]) => ({
+      productId,
+      quantity,
+    }));
   }
 
   /**
@@ -237,8 +397,17 @@ export class PrismaSaleRepository implements ISaleRepository {
    * @returns Number value
    * @private
    */
-  private fromPrismaDecimal(decimal: Prisma.Decimal): number {
+  private fromPrismaDecimal(decimal: Decimal): number {
     // toNumber() converts Decimal to number
     return decimal.toNumber();
+  }
+
+  private isKnownRequestError(error: unknown): error is { code: string } {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof (error as { code?: unknown }).code === 'string'
+    );
   }
 }

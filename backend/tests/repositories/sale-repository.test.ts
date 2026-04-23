@@ -9,6 +9,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PrismaClient, Prisma } from '@prisma/client';
+import { Decimal } from '@prisma/client/runtime/library';
 import { ISaleRepository } from '@/repositories/ISaleRepository';
 import { PrismaSaleRepository } from '@/repositories/PrismaSaleRepository';
 import { Sale } from '@/entities/Sale';
@@ -23,6 +24,8 @@ describe('PrismaSaleRepository', () => {
   let repository: ISaleRepository;
   let mockPrisma: any;
   let mockSale: any;
+  let mockProduct: any;
+  let mockUser: any;
 
   /**
    * Setup: Create mocked Prisma Client
@@ -49,10 +52,23 @@ describe('PrismaSaleRepository', () => {
       count: vi.fn(),
     };
 
+    mockProduct = {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
+    };
+
+    mockUser = {
+      findUnique: vi.fn(),
+    };
+
     // Create mock Prisma Client
     mockPrisma = {
       sale: mockSale,
       saleItem: mockSaleItem,
+      product: mockProduct,
+      user: mockUser,
+      $transaction: vi.fn().mockImplementation(async (callback: any) => callback(mockPrisma)),
     };
 
     repository = new PrismaSaleRepository(mockPrisma as PrismaClient);
@@ -102,7 +118,7 @@ describe('PrismaSaleRepository', () => {
         data: expect.objectContaining({
           id: 'sale-123',
           userId: 'user-123',
-          total: expect.any(Prisma.Decimal),
+          total: expect.any(Decimal),
         }),
       });
 
@@ -145,6 +161,73 @@ describe('PrismaSaleRepository', () => {
     });
   });
 
+  describe('createWithStockValidation', () => {
+    it('should aggregate duplicate products before debiting stock', async () => {
+      mockUser.findUnique.mockResolvedValue({ id: 'user-123' });
+      mockProduct.findMany.mockResolvedValue([
+        {
+          id: 'prod-1',
+          name: 'Product 1',
+          salePrice: new Decimal(15),
+          stockQuantity: 10,
+        },
+      ]);
+      mockProduct.updateMany.mockResolvedValue({ count: 1 });
+      mockSale.create.mockResolvedValue({});
+
+      const sale = await repository.createWithStockValidation({
+        id: 'sale-123',
+        userId: 'user-123',
+        createdAt: new Date(),
+        items: [
+          { id: 'item-1', productId: 'prod-1', quantity: 2 },
+          { id: 'item-2', productId: 'prod-1', quantity: 3 },
+        ],
+      });
+
+      expect(sale.total).toBe(75);
+      expect(mockProduct.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockProduct.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'prod-1',
+          stockQuantity: { gte: 5 },
+        },
+        data: {
+          stockQuantity: { decrement: 5 },
+          updatedAt: expect.any(Date),
+        },
+      });
+      expect(mockSale.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('should reject when the aggregated quantity exceeds stock', async () => {
+      mockUser.findUnique.mockResolvedValue({ id: 'user-123' });
+      mockProduct.findMany.mockResolvedValue([
+        {
+          id: 'prod-1',
+          name: 'Product 1',
+          salePrice: new Decimal(15),
+          stockQuantity: 5,
+        },
+      ]);
+
+      await expect(repository.createWithStockValidation({
+        id: 'sale-123',
+        userId: 'user-123',
+        createdAt: new Date(),
+        items: [
+          { id: 'item-1', productId: 'prod-1', quantity: 3 },
+          { id: 'item-2', productId: 'prod-1', quantity: 3 },
+        ],
+      })).rejects.toThrow(
+        'Insufficient stock for product Product 1. Available: 5, Requested: 6'
+      );
+
+      expect(mockProduct.updateMany).not.toHaveBeenCalled();
+      expect(mockSale.create).not.toHaveBeenCalled();
+    });
+  });
+
   /**
    * Test: Find sale by ID
    *
@@ -158,7 +241,7 @@ describe('PrismaSaleRepository', () => {
       const mockSaleModel = {
         id: 'sale-123',
         userId: 'user-123',
-        total: new Prisma.Decimal(159.97),
+        total: new Decimal(159.97),
         createdAt: new Date(),
         items: [
           {
@@ -166,14 +249,14 @@ describe('PrismaSaleRepository', () => {
             saleId: 'sale-123',
             productId: 'prod-1',
             quantity: 2,
-            price: new Prisma.Decimal(50.0),
+            price: new Decimal(50.0),
           },
           {
             id: 'item-2',
             saleId: 'sale-123',
             productId: 'prod-2',
             quantity: 1,
-            price: new Prisma.Decimal(59.97),
+            price: new Decimal(59.97),
           },
         ],
       };
@@ -227,7 +310,7 @@ describe('PrismaSaleRepository', () => {
         {
           id: 'sale-1',
           userId: 'user-1',
-          total: new Prisma.Decimal(100.0),
+          total: new Decimal(100.0),
           createdAt: new Date(),
           items: [
             {
@@ -235,14 +318,14 @@ describe('PrismaSaleRepository', () => {
               saleId: 'sale-1',
               productId: 'prod-1',
               quantity: 1,
-              price: new Prisma.Decimal(100.0),
+              price: new Decimal(100.0),
             },
           ],
         },
         {
           id: 'sale-2',
           userId: 'user-2',
-          total: new Prisma.Decimal(200.0),
+          total: new Decimal(200.0),
           createdAt: new Date(),
           items: [
             {
@@ -250,7 +333,7 @@ describe('PrismaSaleRepository', () => {
               saleId: 'sale-2',
               productId: 'prod-2',
               quantity: 2,
-              price: new Prisma.Decimal(100.0),
+              price: new Decimal(100.0),
             },
           ],
         },
@@ -376,7 +459,7 @@ describe('PrismaSaleRepository', () => {
         {
           id: 'sale-1',
           userId: 'user-1',
-          total: new Prisma.Decimal(100.0),
+          total: new Decimal(100.0),
           createdAt: new Date(),
           items: [
             {
@@ -384,14 +467,14 @@ describe('PrismaSaleRepository', () => {
               saleId: 'sale-1',
               productId: 'prod-1',
               quantity: 1,
-              price: new Prisma.Decimal(100.0),
+              price: new Decimal(100.0),
             },
           ],
         },
         {
           id: 'sale-2',
           userId: 'user-1',
-          total: new Prisma.Decimal(200.0),
+          total: new Decimal(200.0),
           createdAt: new Date(),
           items: [
             {
@@ -399,7 +482,7 @@ describe('PrismaSaleRepository', () => {
               saleId: 'sale-2',
               productId: 'prod-2',
               quantity: 2,
-              price: new Prisma.Decimal(100.0),
+              price: new Decimal(100.0),
             },
           ],
         },
@@ -504,9 +587,17 @@ describe('PrismaSaleRepository', () => {
       const mockSaleModel = {
         id: 'sale-123',
         userId: 'user-123',
-        total: new Prisma.Decimal(1234.56),
+        total: new Decimal(1234.56),
         createdAt: new Date(),
-        items: [],
+        items: [
+          {
+            id: 'item-1',
+            saleId: 'sale-123',
+            productId: 'prod-1',
+            quantity: 1,
+            price: new Decimal(1234.56),
+          },
+        ],
       };
       mockSale.findUnique.mockResolvedValue(mockSaleModel);
 

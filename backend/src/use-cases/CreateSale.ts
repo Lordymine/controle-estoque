@@ -28,11 +28,7 @@
  */
 
 import { Sale } from '@/entities/Sale';
-import { Product } from '@/entities/Product';
-import { User } from '@/entities/User';
 import { ISaleRepository } from '@/repositories/ISaleRepository';
-import { IProductRepository } from '@/repositories/IProductRepository';
-import { IUserRepository } from '@/repositories/IUserRepository';
 import { randomCuid } from '@/shared/randomCuid';
 
 /**
@@ -72,9 +68,7 @@ export class CreateSaleUseCase {
    * @param userRepository - User repository for validation
    */
   constructor(
-    private readonly saleRepository: ISaleRepository,
-    private readonly productRepository: IProductRepository,
-    private readonly userRepository: IUserRepository
+    private readonly saleRepository: ISaleRepository
   ) {}
 
   /**
@@ -127,77 +121,15 @@ export class CreateSaleUseCase {
       }
     }
 
-    // Step 1: Validate user exists
-    const user = await this.userRepository.findById(input.userId);
-    if (!user) {
-      throw new Error(`User with ID ${input.userId} not found`);
-    }
-
-    // Step 2: Fetch all products and validate they exist
-    const products: Product[] = [];
-    for (const item of input.items) {
-      const product = await this.productRepository.findById(item.productId);
-      if (!product) {
-        throw new Error(`Product with ID ${item.productId} not found`);
-      }
-      products.push(product);
-    }
-
-    // Step 3: Validate sufficient stock for all products
-    for (let i = 0; i < input.items.length; i++) {
-      const item = input.items[i];
-      const product = products[i];
-
-      if (!product.hasSufficientStock(item.quantity)) {
-        throw new Error(
-          `Insufficient stock for product ${product.name}. Available: ${product.stockQuantity}, Requested: ${item.quantity}`
-        );
-      }
-    }
-
-    // Step 4: Deduct stock from all products
-    for (let i = 0; i < input.items.length; i++) {
-      const item = input.items[i];
-      const product = products[i];
-
-      // Deduct stock (Product entity validates and updates)
-      product.removeStock(item.quantity);
-
-      // Persist updated product to repository
-      await this.productRepository.update(product);
-    }
-
-    // Step 5: Generate sale ID
-    const saleId = randomCuid();
-
-    // Step 6: Create sale items with prices from products and sale ID
-    const saleItems = input.items.map((item, index) => ({
+    return this.saleRepository.createWithStockValidation({
       id: randomCuid(),
-      quantity: item.quantity,
-      price: products[index].salePrice, // Use sale price, not purchase price
-      saleId: saleId,
-      productId: item.productId,
-    }));
-
-    // Step 7: Calculate total
-    const total = saleItems.reduce(
-      (sum, item) => sum + (item.quantity * item.price),
-      0
-    );
-
-    // Step 8: Create Sale entity with generated ID and current timestamp
-    const sale = Sale.fromObject({
-      id: saleId,
       userId: input.userId,
-      total,
       createdAt: new Date(),
-      items: saleItems,
+      items: input.items.map((item) => ({
+        id: randomCuid(),
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
     });
-
-    // Step 9: Persist sale via repository
-    await this.saleRepository.create(sale);
-
-    // Return the created sale entity
-    return sale;
   }
 }

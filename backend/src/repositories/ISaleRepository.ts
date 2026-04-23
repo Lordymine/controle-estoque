@@ -15,6 +15,19 @@
 
 import { Sale } from '@/entities/Sale';
 
+export interface CreateSaleDraftItem {
+  id: string;
+  productId: string;
+  quantity: number;
+}
+
+export interface CreateSaleDraft {
+  id: string;
+  userId: string;
+  createdAt: Date;
+  items: CreateSaleDraftItem[];
+}
+
 /**
  * Sale Repository Interface
  *
@@ -23,6 +36,14 @@ import { Sale } from '@/entities/Sale';
  * Note: Sales are immutable once created (no update method).
  */
 export interface ISaleRepository {
+  /**
+   * Create a sale while validating stock and debiting products atomically.
+   *
+   * @param draft - Sale draft with generated identifiers and raw quantities
+   * @returns Persisted sale entity with calculated prices and total
+   */
+  createWithStockValidation(draft: CreateSaleDraft): Promise<Sale>;
+
   /**
    * Create a new sale
    *

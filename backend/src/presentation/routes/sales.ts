@@ -21,8 +21,6 @@ import {
   ListSalesUseCase,
 } from '@/use-cases';
 import { PrismaSaleRepository } from '@/repositories';
-import { PrismaProductRepository } from '@/repositories';
-import { PrismaUserRepository } from '@/repositories';
 import { prisma } from '@/infrastructure/database';
 
 /**
@@ -33,13 +31,7 @@ import { prisma } from '@/infrastructure/database';
 export async function saleRoutes(fastify: FastifyInstance) {
   // Initialize repositories and use cases
   const saleRepository = new PrismaSaleRepository(prisma);
-  const productRepository = new PrismaProductRepository(prisma);
-  const userRepository = new PrismaUserRepository(prisma);
-  const createSaleUseCase = new CreateSaleUseCase(
-    saleRepository,
-    productRepository,
-    userRepository
-  );
+  const createSaleUseCase = new CreateSaleUseCase(saleRepository);
   const getSaleUseCase = new GetSaleUseCase(saleRepository);
   const listSalesUseCase = new ListSalesUseCase(saleRepository);
 
